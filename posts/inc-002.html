@@ -2,6 +2,7 @@
 type: incident
 title: 'INC-002: A second botnet evicted the first and took over Honeypot #2'
 date: '2026-11-16'
+updated: '2026-11-27'
 summary: A second botnet guessed the new bait password on my honeypot, evicted the first intruder and tried to spread inside the network. It never got root and no traffic got out.
 techniques: [T1110.001, T1078, T1082, T1057, T1046, T1021.004, T1059.004, T1548.003, T1053.003, T1543.002, T1547.013, T1546.004, T1098.004, T1036.005, T1070.006, T1070.004, T1027.002, T1496]
 og_image: media/inc-002/og-inc-002.png
@@ -10,7 +11,7 @@ wrap: report
 <section class="intro">
   <h1>INC-002: A second botnet evicted the first and took over Honeypot #2</h1>
   <p class="lead">Honeypot #2 · Incident date 2026-11-16 (UTC) · Analyst: Estul Lachin</p>
-  <p class="status">Final report · 48-hour observation closed 2026-11-18 08:00 UTC</p>
+  <p class="status">Final report · 48-hour observation closed 2026-11-18 08:00 UTC · victim stopped 2026-11-27</p>
 </section>
 
 <h2 id="summary">Summary</h2>
@@ -29,7 +30,7 @@ wrap: report
   <tr><td>Lateral movement</td><td>Attempted and failed: SSH to 509 internal addresses, dropped on the victim</td></tr>
   <tr><td>Detection</td><td>Rules 100210 (High incident #603), 100211 and 100212; new rule 100202</td></tr>
   <tr><td>Antivirus view</td><td>Miner 28/64 engines; trojan 4/52; scanner 1/51 (VirusTotal hash lookups)</td></tr>
-  <tr><td>Disposition</td><td>Not cleaned; observed for 48 hours. To be rebuilt from a clean image when phase 2 ends</td></tr>
+  <tr><td>Disposition</td><td>Not cleaned; observed for 48 hours, then left running until 2026-11-27. Evidence snapshot taken and victim stopped; rebuilt from a clean image for the next phase</td></tr>
 </table></div>
 
 <h2 id="detection">Detection</h2>
@@ -180,7 +181,19 @@ wrap: report
   <tr><td>100202</td><td>New rule, level 12: a blocked connection from the victim to any internal 10.x address. At most one alert per 15 minutes, so a scan cannot flood Sentinel; the rest stay logged as rule 100201</td><td><code>wazuh-analysisd -t</code> passes; <code>wazuh-logtest</code> on a real scan line matches 100202 at level 12</td></tr>
   <tr><td>Isolation trigger</td><td>Narrowed to rule 100200 (a probe reaches the gateway), any sign of root, or the agent or management SSH going offline</td><td>&mdash;</td></tr>
 </table></div>
-<p>Rule 100202 has not fired since: the scanner never came back after the kernel killed it. Its end-to-end path into Sentinel is therefore still to be confirmed. The rules added after INC-001 all proved themselves: 100210 raised the High incident, and 100211 and 100212 recorded every persistence step.</p>
+<p>Rule 100202 has not fired since: the scanner never came back after the kernel killed it. Its end-to-end path into Sentinel is therefore still to be confirmed. It did not fire before the victim was stopped on 2026-11-27; it will be tested on the rebuilt victim. The rules added after INC-001 all proved themselves: 100210 raised the High incident, and 100211 and 100212 recorded every persistence step.</p>
+
+<h2 id="after">After the observation window</h2>
+<p>The victim stayed online and uncleaned from the end of the 48-hour window (2026-11-18 08:00 UTC) until 2026-11-27. Nobody new logged in, and there was no sign of root.</p>
+<div class="table-scroll"><table class="rt">
+  <tr><th>What</th><th>Seen</th></tr>
+  <tr><td>Persistence</td><td>The cron entry points under <code>/var/tmp/&lt;random&gt;/</code> moved to a new folder about every 12 hours, through 2026-11-27</td></tr>
+  <tr><td>A long session</td><td>The SSH session opened with INC-001's planted key on 2026-11-16 04:06 (from <code>118[.]36[.]203[.]94</code>) stayed open until 2026-11-22 17:08: 6.5 days</td></tr>
+  <tr><td>New files, 2026-11-22</td><td>Copies in <code>~/.local/bin</code> named after desktop components (<code>pipewire-pulse</code>, <code>pipewire</code>, <code>gnome-keyring-daemon</code>, <code>dbus-daemon</code>); <code>.bashrc</code>, <code>.profile</code> and <code>.bash_profile</code> changed. The names follow the pattern of the trojan copies under <code>gvfs-metadata</code>. Which process wrote them is not yet established</td></tr>
+  <tr><td>Login attempts</td><td>Brute force on <code>admin</code> continued and failed: the attacker had changed the password. <code>118[.]36[.]203[.]94</code> was still trying on 2026-11-27</td></tr>
+  <tr><td>Rule 100202</td><td>Did not fire: no internal scan in this period</td></tr>
+</table></div>
+<p>Closed on 2026-11-27: evidence snapshot at 18:20 UTC (the original, never to be booted), victim stopped at 18:24 UTC. Rule 100202 will be tested on the rebuilt victim before it goes online.</p>
 
 <h2 id="lessons">Lessons learned</h2>
 <p class="keyline">The programs that did the real work were almost invisible to antivirus (4 and 1 detections). Behaviour monitoring caught them: auditd recorded every program run, file integrity monitoring recorded every persistence file, and the egress tripwire recorded every attempt to get out.</p>
@@ -201,7 +214,7 @@ wrap: report
 </ul>
 <h3>Next steps</h3>
 <ul>
-  <li>Confirm rule 100202 end to end in Sentinel at the next internal scan.</li>
+  <li>Rule 100202: test it end to end in the rebuilt victim's acceptance check.</li>
   <li>Tag tripwire logs with the owning process, which would also explain why INC-001's pool was still being contacted.</li>
-  <li>Decide when phase 2 ends, then rebuild the victim from a clean image, with 2 GB of memory.</li>
+  <li>Done 2026-11-27: phase 2 ended; the victim is to be rebuilt from a clean image. It stays on 1 GB of memory plus swap: 2 GB is outside the free tier and the budget.</li>
 </ul>
