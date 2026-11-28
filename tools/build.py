@@ -49,7 +49,7 @@ TYPES = {  # type: (label, plural label, list path)
 }
 TOOLS = {"splunk": "Splunk", "sentinel": "Microsoft Sentinel", "wazuh": "Wazuh"}
 CSP = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
-DESCRIPTION = ("Incident reports, investigations and notes by Estul Lachin, SOC analyst: "
+DESCRIPTION = ("Incident reports, investigations and notes by Estul Lachin (Cybersecurity & SOC): "
                "real attacks on my own servers, written up.")
 RESERVED = {t[2] for t in TYPES.values()} | {"media"}
 
