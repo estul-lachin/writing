@@ -1,5 +1,4 @@
-/* uig.me. Terminal theme shared by uig.me, lab, honeypot and detections: keep the tokens and the
-   "shared chrome" block identical across the four sites. */
+/* uig.me/writing — shared light theme across all six uig.me sites. */
 
 
 :root {
@@ -9,7 +8,7 @@
   --muted: #3d4a48;
   --dim: #55625f;
   --border: #c5d2d0;
-  --border-strong: #16201f;
+  --border-strong: #748481;
   --accent: #0b5d56;
   --accent-2: #0b5f8a;
   --warn: #985600;
@@ -46,7 +45,14 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
-.wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+.skip-link {
+  position: absolute; left: -9999px; top: 8px; z-index: 20;
+  padding: 8px 14px; background: var(--accent); color: #fff;
+  font-size: 14px; font-weight: 600; border-radius: var(--radius);
+}
+.skip-link:focus { left: 16px; text-decoration: none; }
+
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 
 /* the sticky header must not cover in-page anchor targets */
 [id] { scroll-margin-top: 72px; }
@@ -89,10 +95,10 @@ h3 { font-size: 1.05rem; margin: 0 0 6px; }
 
 /* ---------------------------------------------------------------- uig.me/writing: long-form article (HTML posts with wrap: article) */
 
-.wrap { max-width: 960px; }
 code { font-family: var(--mono); font-size: 0.92em; background: var(--code-bg); color: var(--accent-2); padding: 1px 5px; border-radius: var(--radius); }
 
-main.wrap { padding-top: 48px; }
+main.wrap { padding-top: 32px; }
+main.wrap.notfound { padding-top: 64px; }
 h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 6px; }
 h2 { font-size: 1.15rem; margin: 48px 0 16px; }
 h3 { font-size: 1.02rem; line-height: 1.4; margin: 0 0 8px; }
@@ -153,7 +159,6 @@ h3 a:hover { color: var(--accent); }
 .timeline td:first-child, .timeline td:nth-child(2) { white-space: nowrap; width: 1%; }
 
 @media (max-width: 640px) {
-  main.wrap { padding-top: 32px; }
   h1 { font-size: 1.6rem; }
   .site-header { position: static; }
   .site-header nav { gap: 4px 14px; }
@@ -166,9 +171,10 @@ h3 a:hover { color: var(--accent); }
 
 /* ---------------------------------------------------------------- uig.me/writing: lists and Markdown posts */
 
-main.wrap { padding-top: 32px; }
 .lead { color: var(--muted); max-width: 720px; margin: 0; }
 .subnav { margin: 20px 0 16px; font-size: 14px; color: var(--muted); }
+.subnav a { color: var(--muted); }
+.subnav a:hover { color: var(--accent); text-decoration: none; }
 .subnav [aria-current="page"] { color: var(--accent); font-weight: 600; }
 .kicker { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
 .meta { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
@@ -190,9 +196,8 @@ main.wrap { padding-top: 32px; }
   .list .what { flex: 1 1 100%; order: 3; }
 }
 
-.chip { font-family: var(--mono); font-size: 12.5px; background: var(--chip); border: 1px solid var(--border);
+.chip { display: inline-block; margin-top: 2px; font-family: var(--mono); font-size: 12.5px; background: var(--chip); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 0 6px; color: var(--accent-2); white-space: nowrap; }
-.tool { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; color: var(--accent-2); }
 .tool { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; color: var(--accent-2); }
 
 /* one block per SIEM, stacked: long queries need the full width */
@@ -200,18 +205,17 @@ main.wrap { padding-top: 32px; }
 pre.code { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); position: relative;
   padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 0; }
 pre.code code, .prose pre code { background: none; padding: 0; font-size: inherit; color: var(--text); }
-pre.code code, .prose pre code { background: none; padding: 0; font-size: inherit; color: var(--text); }
 .prose { max-width: 760px; }
 /* long-form prose */
 .prose p, .prose li, .prose blockquote { font-family: var(--prose); font-size: 16px; line-height: 1.7; }
-.prose p, .prose li, .prose blockquote { font-family: var(--prose); font-size: 16px; line-height: 1.7; }
-.prose h2 { font-size: 1.05rem; margin: 32px 0 8px; }
+.prose h2 { font-size: 1.2rem; margin: 36px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .prose h3 { margin: 20px 0 6px; }
-.prose img { max-width: 100%; height: auto; border: 1px solid var(--border); }
+.prose img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.prose .img-wrap a { display: block; }
 .prose pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
 .prose table { border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
-.prose table { border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
-.prose th, .prose td { text-align: left; padding: 6px 12px 6px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.prose th, .prose td { text-align: left; padding: 7px 14px 7px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.prose th { color: var(--muted); font-weight: 600; border-top: 0; border-bottom: 1px solid var(--border-strong); }
 .prose blockquote { margin: 0; padding: 0 0 0 14px; border-left: 3px solid var(--border-strong); color: var(--muted); }
 
 /* ---------------------------------------------------------------- uig.me/writing: incident reports (HTML posts with wrap: report) */

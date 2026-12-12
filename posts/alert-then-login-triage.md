@@ -10,7 +10,7 @@ playbooks: [scan-then-login]
 
 ## Alert
 
-The [scan-then-login](../../playbooks/scan-then-login/) playbook joins two sensors on the source
+The [scan-then-login](https://uig.me/investigations/playbooks/scan-then-login/) playbook joins two sensors on the source
 address: Suricata (network) and Cowrie (shell session). It lists sources whose **first Suricata alert
 came before their first successful login**, the shape of "reconnaissance, then intrusion".
 

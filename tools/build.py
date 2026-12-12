@@ -138,10 +138,15 @@ def og_tags(og_image, og_alt):
     return "\n".join(tags)
 
 
-def page(title, body, depth, description=DESCRIPTION, path="", og_image=None, og_alt=None):
-    rel = "/writing/" if depth is None else "../" * depth
+def page(title, body, depth, description=DESCRIPTION, path="", og_image=None, og_alt=None, is_article=False):
+    is_404 = depth is None
+    rel = "/writing/" if is_404 else "../" * depth
     home = rel or "./"
     full = f"Writing · {OWNER}" if not title else f"{title} · {OWNER}"
+    extra_head = ('<meta name="robots" content="noindex">' if is_404 else
+                  f'<meta property="og:url" content="{SITE}/{path}">\n<link rel="canonical" href="{SITE}/{path}">')
+    main_cls = "wrap notfound" if is_404 else "wrap"
+    nav_curr = "" if is_404 else ' aria-current="page"'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -153,31 +158,34 @@ def page(title, body, depth, description=DESCRIPTION, path="", og_image=None, og
 <meta name="description" content="{e(description)}">
 <meta property="og:title" content="{e(full)}">
 <meta property="og:description" content="{e(description)}">
-<meta property="og:type" content="{"article" if depth == 1 and path else "website"}">
-<meta property="og:url" content="{SITE}/{path}">
-<link rel="canonical" href="{SITE}/{path}">
+<meta property="og:type" content="{"article" if is_article else "website"}">
+{extra_head}
 {og_tags(og_image, og_alt)}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{rel}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{rel}favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="{rel}apple-touch-icon.png">
 <link rel="stylesheet" href="{rel}style.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
     <div class="crumb"><a class="brand" href="https://uig.me/">{OWNER}</a><a class="section" href="{home}">Writing</a></div>
     <nav>
       <a href="https://uig.me/#work">Work</a>
-      <a href="{home}" aria-current="page">Writing</a>
+      <a href="{home}"{nav_curr}>Writing</a>
       <a href="https://uig.me/about/">About</a>
       <a href="https://uig.me/Estul-Lachin-Resume.pdf">Résumé</a>
     </nav>
   </div>
 </header>
-<main class="wrap">
+<main class="{main_cls}" id="main">
 {body}
 </main>
 <footer class="site-footer">
   <div class="wrap">
+    <a href="mailto:hello@uig.me">hello@uig.me</a> ·
     <a href="https://www.linkedin.com/in/estul-lachin">LinkedIn</a> ·
     <a href="https://github.com/estul-lachin">GitHub</a> ·
     <a href="{REPO}">Source</a>
@@ -201,6 +209,26 @@ def chips(techniques):
 def media_paths(text):
     """media/<id>/x.png in a post points at the site's /media/, one level up from the post's page."""
     return re.sub(r'(src|href|srcset)="media/', r'\1="../media/', text)
+
+
+def enhance_prose_images(text):
+    """Add lazy loading, PNG dimensions and a full-size link to standalone Markdown images."""
+    def wrap_img(m):
+        attrs = m.group(1)
+        src_m = re.search(r'src="(\.\./media/([^"]+))"', attrs)
+        if not src_m:
+            return m.group(0)
+        url, rel = src_m.group(1), src_m.group(2)
+        extra = []
+        if "width=" not in attrs and "height=" not in attrs:
+            size = png_size(ROOT / "media" / rel)
+            if size:
+                extra += [f'width="{size[0]}"', f'height="{size[1]}"']
+        if "loading=" not in attrs:
+            extra.append('loading="lazy"')
+        img = f'<img{attrs}{(" " + " ".join(extra)) if extra else ""}>'
+        return f'<p class="img-wrap"><a href="{url}">{img}</a></p>'
+    return re.sub(r'<p><img([^>]+)></p>', wrap_img, text)
 
 
 def post_list(posts, rel):
@@ -230,13 +258,83 @@ what happened, how I know, and what I changed afterwards.</p>
     return page(title, body, 0 if current is None else 1, path="" if current is None else f"{TYPES[current][2]}/")
 
 
+LIST_ITEM = re.compile(r"^( *)([-*+]|\d+[.)])( +)(?=\S)")
+
+
+def normalize_markdown(text):
+    """Align CommonMark lists and indented fenced code blocks for Python-Markdown."""
+    out, stack, fence, blank, in_para = [], [], None, True, False
+    for line in text.splitlines():
+        body = line.lstrip(" ")
+        indent = len(line) - len(body)
+        if fence:
+            f_mark, f_shift, f_depth, f_indent = fence
+            if body.startswith(f_mark) and not body.strip(f_mark[0]).strip():
+                if f_depth == 0:
+                    out.append(" " * max(indent + f_shift, 0) + body)
+                else:
+                    out.append("")
+                    blank = True
+                    in_para = False
+                fence = None
+                continue
+            if f_depth == 0:
+                out.append(" " * max(indent + f_shift, 0) + body)
+            elif not body:
+                out.append("")
+            else:
+                rel = max(0, indent - f_indent)
+                out.append(" " * (4 * (f_depth + 1) + rel) + body)
+            continue
+        if not body:
+            out.append("")
+            blank = True
+            in_para = False
+            continue
+        item = LIST_ITEM.match(line)
+        depth = sum(1 for col in stack if indent >= col)
+        if depth < len(stack) and (blank or item or indent == 0):
+            del stack[depth:]
+        depth = min(depth, len(stack))
+        m = re.match(r"(`{3,}|~{3,})", body)
+        if m and depth > 0:
+            if out and out[-1] != "":
+                out.append("")
+            fence = (m.group(1), 0, depth, indent)
+            in_para = False
+            blank = False
+            continue
+        if item and in_para and not blank:
+            out.append("")
+        base = stack[depth - 1] if depth else 0
+        shift = 4 * depth - base
+        out.append(" " * max(indent + shift, 0) + body)
+        if item:
+            stack.append(indent + len(item.group(2)) + len(item.group(3)))
+            in_para = False
+        elif m:
+            fence = (m.group(1), shift, 0, indent)
+            in_para = False
+        elif body.startswith(("#", ">", "<")):
+            in_para = False
+        elif blank or depth == 0:
+            in_para = True
+        blank = False
+    return "\n".join(out)
+
+
+def add_th_scope(text):
+    """Ensure table column headers carry scope="col" when no explicit scope is set."""
+    return re.sub(r'<th(?![^>]*\bscope=)([^>]*)>', r'<th scope="col"\1>', text)
+
+
 def post_page(p):
     label, _, path = TYPES[p["type"]]
     crumb = f'<p class="kicker"><a href="../">Writing</a> / <a href="../{path}/">{e(label.lower())}</a></p>'
     if p["html"]:
-        body = f'{crumb}\n<div class="{e(p["wrap"])}">\n{media_paths(p["body"])}\n</div>'
+        body = f'{crumb}\n<div class="{e(p["wrap"])}">\n{add_th_scope(media_paths(p["body"]))}\n</div>'
     else:
-        text = markdown.Markdown(extensions=["extra", "sane_lists"], output_format="html").convert(p["body"])
+        text = markdown.Markdown(extensions=["extra", "sane_lists"], output_format="html").convert(normalize_markdown(p["body"]))
         bits = [f'<time datetime="{p["date"]}">{long_date(p["date"])}</time>']
         if p["updated"]:
             bits.append(f"updated {long_date(p['updated'])}")
@@ -252,9 +350,9 @@ def post_page(p):
         body = f"""{crumb}
 <h1>{e(p["title"])}</h1>
 <p class="meta">{" · ".join(bits)} {chips(p["techniques"])}</p>
-<div class="prose">{media_paths(text)}{extra}</div>"""
+<div class="prose">{add_th_scope(enhance_prose_images(media_paths(text)))}{extra}</div>"""
     return page(p["title"], body, 1, p["summary"] or DESCRIPTION, f"{p['id']}/",
-                og_image=p.get("og_image"), og_alt=p["title"])
+                og_image=p.get("og_image"), og_alt=p["title"], is_article=True)
 
 
 ALLOWED_NETS = (r"^(10|127)\.", r"^192\.168\.", r"^172\.(1[6-9]|2\d|3[01])\.", r"^192\.0\.2\.", r"^198\.51\.100\.",
