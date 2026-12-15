@@ -2,7 +2,7 @@
 type: incident
 title: 'INC-002: A second botnet evicted the first and took over Honeypot #2'
 date: '2026-11-16'
-updated: '2026-11-27'
+updated: '2026-12-15'
 summary: A second botnet guessed the new bait password on my honeypot, evicted the first intruder and tried to spread inside the network. It never got root and no traffic got out.
 techniques: [T1110.001, T1078, T1082, T1057, T1046, T1021.004, T1059.004, T1548.003, T1053.003, T1543.002, T1547.013, T1546.004, T1098.004, T1036.005, T1070.006, T1070.004, T1027.002, T1496]
 og_image: media/inc-002/og-inc-002.png
@@ -181,7 +181,7 @@ wrap: report
   <tr><td>100202</td><td>New rule, level 12: a blocked connection from the victim to any internal 10.x address. At most one alert per 15 minutes, so a scan cannot flood Sentinel; the rest stay logged as rule 100201</td><td><code>wazuh-analysisd -t</code> passes; <code>wazuh-logtest</code> on a real scan line matches 100202 at level 12</td></tr>
   <tr><td>Isolation trigger</td><td>Narrowed to rule 100200 (a probe reaches the gateway), any sign of root, or the agent or management SSH going offline</td><td>&mdash;</td></tr>
 </table></div>
-<p>Rule 100202 has not fired since: the scanner never came back after the kernel killed it. Its end-to-end path into Sentinel is therefore still to be confirmed. It did not fire before the victim was stopped on 2026-11-27; it will be tested on the rebuilt victim. The rules added after INC-001 all proved themselves: 100210 raised the High incident, and 100211 and 100212 recorded every persistence step.</p>
+<p>The scanner never returned after the kernel killed it. Rule 100202 did not fire before the victim was stopped on 2026-11-27, so I could not verify delivery to Sentinel during this incident. The rules added after INC-001 all proved themselves: 100210 raised the High incident, and 100211 and 100212 recorded every persistence step.</p>
 
 <h2 id="after">After the observation window</h2>
 <p>The victim stayed online and uncleaned from the end of the 48-hour window (2026-11-18 08:00 UTC) until 2026-11-27. Nobody new logged in, and there was no sign of root.</p>
@@ -193,7 +193,7 @@ wrap: report
   <tr><td>Login attempts</td><td>Brute force on <code>admin</code> continued and failed: the attacker had changed the password. <code>118[.]36[.]203[.]94</code> was still trying on 2026-11-27</td></tr>
   <tr><td>Rule 100202</td><td>Did not fire: no internal scan in this period</td></tr>
 </table></div>
-<p>Closed on 2026-11-27: evidence snapshot at 18:20 UTC (the original, never to be booted), victim stopped at 18:24 UTC. Rule 100202 will be tested on the rebuilt victim before it goes online.</p>
+<p>Closed on 2026-11-27: evidence snapshot at 18:20 UTC (the original, never to be booted), victim stopped at 18:24 UTC.</p>
 
 <h2 id="lessons">Lessons learned</h2>
 <p class="keyline">The programs that did the real work were almost invisible to antivirus (4 and 1 detections). Behaviour monitoring caught them: auditd recorded every program run, file integrity monitoring recorded every persistence file, and the egress tripwire recorded every attempt to get out.</p>
@@ -212,9 +212,9 @@ wrap: report
   <li>1 GB of memory is too tight. The attacker's tools filled it, and monitoring fell about five minutes behind.</li>
   <li>The gateway disk is 80% full. The evidence archive held nine copies of the same 41 MB program (the attacker's seven plus our two memory copies); de-duplicate by hash before archiving.</li>
 </ul>
-<h3>Next steps</h3>
+<h3>Follow-up</h3>
 <ul>
-  <li>Rule 100202: test it end to end in the rebuilt victim's acceptance check.</li>
+  <li><strong>Verified 2026-12-15.</strong> During a controlled test on the rebuilt victim, I confirmed that a blocked connection to an internal address triggered rule 100202 and reached the <code>Hp2Wazuh_CL</code> table in Microsoft Sentinel. This verifies the alert path. The test was separate from the original intrusion.</li>
   <li>Tag tripwire logs with the owning process, which would also explain why INC-001's pool was still being contacted.</li>
-  <li>Done 2026-11-27: phase 2 ended; the victim is to be rebuilt from a clean image. It stays on 1 GB of memory plus swap: 2 GB is outside the free tier and the budget.</li>
+  <li>I stopped the original victim on 2026-11-27 and rebuilt it from a clean image with 1 GB of memory plus swap.</li>
 </ul>
