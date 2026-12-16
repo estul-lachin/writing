@@ -2,6 +2,7 @@
 type: note
 title: 'Eight days on Docker API port 2375: 548 requests, five active attack families, and anti-honeypot canaries'
 date: '2026-12-15'
+updated: '2026-12-16'
 summary: Eight days of exposing a non-executing Docker Remote API decoy on TCP 2375 captured 548 requests from 79 IPs—including 157 high-severity alerts across five attack families (host-mount chroot cron persistence, RedTail container exec, a multi-arch botnet loop, decoupled scanner-to-exploiter staging, and anti-honeypot archive/exec canaries).
 techniques: [T1610, T1611, T1609, T1053.003, T1592]
 tool: wazuh
@@ -123,6 +124,48 @@ Even on Docker port 2375, **`45[.]156[.]129[.]90`** (`python-httpx/0.28.1`) sent
 1. **Detection gap: `PUT /containers/<id>/archive` is currently level 3 (`100240`).** `173[.]249[.]44[.]222` demonstrated that an attacker can attempt direct writes to `/host/root` via the Docker archive API without ever calling `/exec`. Against a pre-existing container that already mounts host paths (or to stage binaries inside an unprivileged container via `docker cp`), `PUT /containers/*/archive` deserves its own high-severity rule (`100246`, level 12, `T1105` / `T1611`)—especially when `path` references `/host`, `/mnt`, `/etc`, `/root`, or `/usr/bin`.
 2. **Don't rely exclusively on host-escape flags.** Only 8 of the 11 active IPs triggered `100244` (host escape). RedTail (`147[.]15[.]15[.]226`) used `exec` on existing containers (`100245`), and two actors staged unprivileged `ubuntu:18.04` containers (`100243`) for `docker cp` injection. Keeping `100243` and `100245` at level 12 caught all three.
 3. **Decoy fidelity vs. safety trade-off.** Advertising pre-loaded images (`alpine:latest`) and two running containers captured RedTail's payload and eliminated pull errors for `54[.]86[.]87[.]30` and `45[.]135[.]193[.]222`, while unimplemented state endpoints (`/archive`, `/exec/<id>/json`, `/logs`) exposed how modern Docker exploitation frameworks verify real daemons before dropping second-stage malware.
+
+## External context and IOC enrichment (Shodan, 2026-12-16)
+
+> **Post-publication addendum (queried 2026-12-16T19:40Z via Shodan).** All counts and host profiles below were pulled passively using `GET /shodan/host/count` and `GET /shodan/host/{ip}?history=true` (no active scans were submitted). Because Shodan's `dev`-tier history spans roughly 90 days (mid-September to mid-December 2026) and cloud IPs can rotate quickly, banners captured outside the `2026-12-07`–`2026-12-15` window are flagged explicitly below, and unrelated third-party customer hostnames on potentially compromised or reassigned hosts are omitted.
+
+### Macro exposure and index-visibility check
+
+- **Shodan `port:2375 product:"Docker"` snapshot:** **348** indexed hosts globally on `2026-12-16`, led by the US (81, 23.3%), Germany (39, 11.2%), and Singapore (20, 5.7%). By organization, **DigitalOcean** (45, 12.9%), **Google LLC** (36, 10.3%), and **Microsoft** (31, 8.9%) led the top 15 (with **Linode** at 27 across two org strings and **Amazon** at 20 across three). Version distribution was heavily skewed toward `24.0.7` (226, 64.9%) and `18.06.1-ce` (42, 12.1%)—a concentration that may reflect standardized images or common honeypot templates—while `26.1.4` (the version advertised by `hp2-dockertrap.py`) accounted for **10 hosts (2.9%)**. *(Caveat: this count reflects Shodan's `product:"Docker"` fingerprint only, not every open TCP 2375 port on the internet.)*
+- **The victim IP was never indexed in Shodan:** A passive `history=true` lookup on the ephemeral IP used by `web01` across both Experiment 4 and Experiment 5 (11.5 days total, `2026-12-03`–`2026-12-15`; IP withheld) returned **`404` (no retained record)**. While a `404` cannot rule out an incomplete probe, it indicates that the five Docker attack families that hit within hours did **not** discover `web01` through Shodan's public index—consistent with their direct scanning behavior (`zgrab`, `HUNT-A4`) or separate feeds.
+
+### Consolidated IOC and infrastructure table (18 IPs)
+
+Of the 18 notable source, staging, and reconnaissance IPs listed above, **11** returned Shodan host records (`200`) and **7** were not indexed (`404`, meaning no exposed listening service was retained):
+
+| IP (defanged) | Role in Exp 5 | CC / ASN / Provider (Shodan) | Tags (hist) | Shodan status & key services (vs. Dec 7–15 window) |
+|---|---|---|---|---|
+| `101[.]206[.]108[.]14` | F1 source (`Docker-Client/1.13.1`) | — | — | `404` (not indexed) |
+| `220[.]248[.]173[.]137` | F1 source (`Docker-Client/26.1.4`) | CN / `AS4837` China Unicom Hunan | `database`, `eol-product`, `scanner` | **In window (23 hits):** 19 open ports including `MySQL/5.7.38-log` (3306), `nginx` LNMP stack, `Pure-FTPd` (8885) |
+| `221[.]130[.]29[.]85` | F1 source (`Docker-Client/19.03.5`) | CN / `AS56046` China Mobile Jiangsu | `eol-product`, `pqc`, `scanner`, `self-signed` | **Last seen Dec 16** (0 in window): `OpenSSH/10.0` (22, Dec 16); older captures show `RabbitMQ/3.8.2` (5672, Nov 3) |
+| `111[.]53[.]59[.]190` | F1 source (`Docker-Client/20.10.0`) | — | — | `404` (not indexed) |
+| `107[.]189[.]3[.]150` | F1 staging (`cronb.sh`) | LU / `AS53667` FranTech Solutions | `pqc` | **In window (1 hit):** `OpenSSH/8.9p1` Ubuntu (22, Dec 15); `Netdata/2.10.0-nightly` (19999, last seen Dec 4) |
+| `140[.]99[.]32[.]48` | F1 staging (`cronb.sh`) | — | — | `404` (not indexed) |
+| `194[.]110[.]169[.]141` | F2 source + staging (Go loop) | TR / `AS219450` Voyar Verimerkezi | `self-signed` | **Stale (Nov 27, 0 in window):** `8181/tcp` self-signed TLS (stale rDNS omitted) |
+| `102[.]220[.]163[.]30` | F2 staging (`/b/<arch>`) | NG / `AS197769` VPS Dedicated LLC | `database`, `eol-product` | **In window (21 hits):** shifted from Ubuntu (`OpenSSH/9.6p1`, `nginx/1.24.0`, Dec 7) to CentOS-style banners (`OpenSSH/7.4`, `Apache/2.4.6`, `MariaDB/5.5.68`) plus **anonymous `vsFTPd 3.0.2` (21/tcp, `230 Login successful`)** on Dec 8 17:38Z |
+| `147[.]15[.]15[.]226` | F3 source (RedTail) | US / `AS31898` Oracle Corporation | `cloud`, `pqc` | **In window (6 hits):** `OpenSSH/8.7` (22), `Apache/2.4.25` serving **DVWA v1.10 setup page** (8080, Dec 9 11:36Z), and **Pritunl** (443, Dec 10–11) |
+| `217[.]60[.]102[.]5` | F3 staging (RedTail HTTPS `/sh`) | TR / `AS209373` SWISSNET LLC | `pqc` | **Stale (Oct 26, 0 in window):** `443/tcp` default `nginx` |
+| `15[.]229[.]167[.]50` | F4 scanner (`HUNT-A4`) | BR / `AS16509` Amazon Data Services Brazil | `cloud` | **Stale (Oct 21, 0 in window):** `AWS ELB 2.0` / `Apache/2.4.62` (likely prior AWS tenant; see note below) |
+| `54[.]86[.]87[.]30` | F4 exploiter + staging (`a4-20071`, `:8899`) | US / `AS14618` Amazon Technologies Inc. | `cloud`, `pqc`, `scanner` | **In window (1 hit):** bare `HTTP/1.0 200 OK` (`Content-Length: 3`) on `80/tcp` (Dec 15); older Oct–Nov banners were `AWS ELB 2.0`. Port `8899` not indexed |
+| `173[.]249[.]44[.]222` | F4 canary (archive write-read) | DE / `AS51167` Contabo GmbH | `open-dir`, `self-signed` | **In window (4 hits):** `443/tcp` `SimpleHTTP/0.6 Python/3.12.3` open directory listing with self-signed cert (`CN=173[.]249[.]44[.]222`, issued `2026-11-24`, Dec 9/10/15); `18080/tcp` RouterOS page (Dec 15) |
+| `45[.]135[.]193[.]222` | F4 canary (dual-path nonce) | — | — | `404` (not indexed) |
+| `60[.]191[.]137[.]103` | F5 source (`docker cp`, 5 runs) | — | — | `404` (not indexed) |
+| `14[.]116[.]219[.]149` | F5 source (`docker cp`, 1 run) | — | — | `404` (not indexed) |
+| `45[.]156[.]129[.]90` | Recon (MCP probe) | US / `AS211680` INAP-CHI-1 | `scanner` | **In window (1 hit):** `8028/tcp` (Dec 12); rDNS `sh-chi-us-gp1-wk136a[.]internet-census[.]org` |
+| `159[.]89[.]48[.]228` | Recon (3-day inspector) | — | — | `404` (not indexed) |
+
+### Key infrastructure takeaways
+
+1. **RedTail (`147[.]15[.]15[.]226`) launched from an exposed DVWA + Pritunl cloud VM.** Eleven hours before hitting `web01` (`2026-12-09 22:38 UTC`), Shodan captured port `8080` on this Oracle Cloud host serving the *Damn Vulnerable Web Application* setup page alongside a Pritunl VPN interface on port `443`—strongly consistent with a compromised lab/VPN node being used as a scanning and execution relay, separate from its Turkish VPS staging host (`217[.]60[.]102[.]5`, `AS209373`).
+2. **Family 2's staging host (`102[.]220[.]163[.]30`) exposed anonymous FTP hours before the `ftpget` campaign.** Its banner profile flipped from Ubuntu (`OpenSSH/9.6p1`, `nginx/1.24.0`) on `2026-12-07` (with a single `2222/tcp` `SSH-2.0-Go` capture at `17:29 UTC`) to CentOS-style services (`OpenSSH/7.4`, `Apache/2.4.6`) on `2026-12-08`, and Shodan recorded `vsFTPd 3.0.2` returning `230 Login successful` on `21/tcp` at `17:38 UTC`—roughly three hours before the 39-cycle loop began testing `ftpget` alongside HTTP and TFTP.
+3. **Family 1 separated ISP relays from VPS staging.** The two indexed `zgrab` → `Docker-Client` senders (`220[.]248[.]173[.]137` and `221[.]130[.]29[.]85`) sit on Chinese telecom ASNs running unrelated, older application stacks (and tagged `scanner`), matching compromised hosts executing whichever `Docker-Client` version was installed locally (`26.1.4` vs. `19.03.5`), while their `cronb.sh` staging host (`107[.]189[.]3[.]150`) sat on a European VPS (`AS53667`, Luxembourg).
+4. **Sharp OPSEC contrast between the two canary operators.** `173[.]249[.]44[.]222` (Contabo VPS) kept a Python `SimpleHTTP/0.6` directory listing open over self-signed TLS on `443/tcp` both before and after its `2026-12-13` probe (plus a RouterOS web page on `18080/tcp` on Dec 15, possibly proxied), whereas `45[.]135[.]193[.]222` exposed nothing in Shodan (`404`).
+5. **Cloud IP reuse requires strict timestamp discipline.** Both `15[.]229[.]167[.]50` (`HUNT-A4`) and `54[.]86[.]87[.]30` (`a4-20071`) are on AWS, and both carried older `AWS ELB 2.0` banners from October–November 2026 tied to unrelated domains—a reminder not to attribute stale Elastic IP/ELB banners to an attacker without an in-window capture. By contrast, `54[.]86[.]87[.]30`'s lone in-window hit (Dec 15) was a minimal `HTTP/1.0 200 OK` (`Content-Length: 3`) with a `scanner` tag, and `45[.]156[.]129[.]90`'s reverse DNS confirmed its declared `internet-census-mcp-scanner` affiliation.
 
 ## Comparison across Honeypot #2 decoy experiments
 
