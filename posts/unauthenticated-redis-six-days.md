@@ -2,6 +2,7 @@
 type: note
 title: 'Six days with an unauthenticated Redis server on the internet: zero exploits, 117 scanners'
 date: '2026-12-03'
+updated: '2026-12-16'
 summary: Six days of exposing an unauthenticated Redis 7.0 server on Google Cloud produced 976 captured events from 117 IPs, 74% non-Redis protocol probes, and zero exploitation attempts.
 techniques: [T1595, T1046]
 tool: wazuh
@@ -90,6 +91,23 @@ The most useful finding from this experiment was actually in my own pipeline, no
 On November 29 at 07:27 UTC, my uploader from the Wazuh gateway to Microsoft Sentinel hit its **20 MB daily cap**, leaving a 16-hour gap in Sentinel for low-severity alerts (including Redis `100219` commands; high-severity level ≥10 alerts are never dropped). Checking the breakdown showed that four repetitive `google-guest-agent` commands (`getconf CLK_TCK` and three `ip route list table local` calls) were consuming **84% of my daily Sentinel ingestion**.
 
 Filtering those four exact benign commands in the uploader dropped daily volume from >20 MB to ~8 MB without losing security visibility, and the gateway's local Wazuh archives preserved every single November 29 Redis event so the six-day dataset above is complete.
+
+## External context addendum (Shodan, 2026-12-16)
+
+> **Post-publication addendum (queried 2026-12-16T19:40Z via Shodan).** To test the cold-start and version-filtering hypotheses above, I ran passive lookups using `GET /shodan/host/count` and `GET /shodan/host/{ip}?history=true` (no active scans were submitted). Counts below reflect a `2026-12-16` global snapshot rather than the exact `2026-11-27`–`2026-12-03` window; host lookups were checked against Shodan's retained history (~90 days).
+
+### 1. Global Redis 6379 exposure and version skew
+
+- **Authenticated vs. open `INFO`:** Out of **172,209** hosts matching `port:6379 product:"Redis"`, **148,121** (86.0%) matched `port:6379 "NOAUTH"`, while **24,290** (14.1%) matched `port:6379 "redis_version:"` (returning `INFO` metadata without authentication). *(Because the two substring queries run independently, their sum—172,411—slightly exceeds 172,209 by 202.)*
+- **Geography flips once you filter for unauthenticated `INFO`:** Overall `product:"Redis"` was led by China (65,533, 38.1%) and the US (35,223, 20.5%), but `port:6379 "redis_version:"` shifted to **US (4,396, 18.1%)**, **China (3,396, 14.0%)**, **Germany (1,779, 7.3%)**, and **Netherlands (1,532, 6.3%)**.
+- **Small GCP share among open instances:** Across the top 15 organizations for `port:6379 "redis_version:"`, **Google LLC** represented **680 hosts (2.8%)**, behind Amazon (at least 3,539 / 14.6% across four Amazon org strings in the top 15), SURF B.V. (1,206, 5.0%), Contabo (769, 3.2%), and DigitalOcean (703, 2.9%).
+- **Pre-7.0 versions dominate the top-20 `version` facet:** Across the top 20 parsed versions under `port:6379 product:"Redis"` (17,496 hosts total), **11,965** were pre-7.0—led by **`5.0.5` alone (7,307)**, `2.8.20` (1,159), `3.0.504` (1,089), and `6.0.16` (706)—compared with **4,967** on `7.x` (and 564 across two `8.x` entries). Debian 12's packaged branch is `7.0`, and `7.0.15`—the only `7.0.x` entry in the top 20—accounted for **401 hosts**. That reinforces hypothesis #2: automated Redis exploit kits still have a large pool of legacy instances (where older defaults apply, though some may also be honeypots).
+
+### 2. Victim index visibility and daily survey-scanner verification
+
+- **Cold-start check (`web01` ephemeral IP, withheld):** A passive `history=true` lookup returned **`404` (no retained record)**, confirming that the fresh GCP IP never appeared in Shodan's retained public index across the six-day experiment window. *(Caveat: a `404` does not prove no crawler ever sent a probe—only that no banner was stored—and does not cover other engines such as Censys or FOFA.)*
+- **Daily `CONFIG GET bind` + `CLIENT LIST` scanners confirmed as declared research/census hosts:** All **6 of 6** rotating IPs in `35[.]206[.]0[.]0/16` and `35[.]210[.]0[.]0/16` (individual IPs omitted) were indexed in Shodan under `AS15169` (`Google LLC`, Brussels, BE), tagged **`cloud`** and **`scanner`**, and served an identical `80/tcp` HTTP banner (`Server: notice`, title **`Port Scanning Notice`**). This confirms the daily two-command cadence came from a declared scanning fleet rather than an opportunistic Redis exploit kit.
+- **Top-10 volume sources:** None (`0/10`) of the highest-volume raw-event sources (which drove the bulk of the multi-protocol noise) had open-service records in Shodan—typical of outbound-only scanner nodes with no public listening ports.
 
 ## Takeaways for defenders
 
