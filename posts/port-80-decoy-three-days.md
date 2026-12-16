@@ -2,6 +2,7 @@
 type: note
 title: 'Three days on port 80: 871 requests, five real RCE exploits, MCP scanners, and two false positives'
 date: '2026-12-06'
+updated: '2026-12-16'
 summary: Seventy-five hours of exposing a non-executing HTTP decoy on port 80 captured 871 requests from 216 IPs, including five real RCE exploit payloads (TP-Link LuCI, PHPUnit, and three Mozi IoT exploits), emerging MCP server probes, and two false positives that revealed a rule-tuning gap.
 techniques: [T1190, T1595, T1059]
 tool: wazuh
@@ -109,6 +110,30 @@ GET /psp/ps/?cmd=login
 Both matched the `cmd=` sub-pattern inside `100233`. In context, however, `cmd=version` is an Apache Ignite REST API version check and `cmd=login` is a PeopleSoft login endpoint—reconnaissance, not command injection.
 
 **Tuning takeaway:** Matching bare `cmd=` in web logs produces avoidable high-severity noise. A sharper rule requires `cmd=` to be paired with shell metacharacters or execution tokens (`;`, `|`, `` ` ``, `$(`, `wget`, `curl`, `sh`, `bash`, `id`, `whoami`, `cat`)—keeping level 12 reserved for genuine execution payloads while routing benign `cmd=version` / `cmd=login` probes to low-severity recon.
+
+## External context addendum (Shodan, 2026-12-16)
+
+> **Post-publication addendum (queried 2026-12-16T23:05Z via Shodan).** All lookups below were passive (`GET /shodan/host/count` and `GET /shodan/host/{ip}?history=true`; no active scans were submitted). Host records are checked against `2026-12-01`–`2026-12-08`, and captures outside that window are marked explicitly.
+
+### 1. Source IP profiles (7 published IPs)
+
+Excluding the misconfigured `0[.]0[.]0[.]0` placeholder, **3 of 7** named source IPs returned Shodan records (`200`) and **4 of 7** were not indexed (`404`):
+
+| IP (defanged) | Role in Exp 4 | CC / ASN / Provider | Tags (hist) | Shodan status & key banners (vs. Dec 1–8 window) |
+|---|---|---|---|---|
+| `221[.]159[.]119[.]6` | RCE #1: TP-Link LuCI (`CVE-2023-1389`) | — | — | `404` (not indexed) |
+| `193[.]111[.]117[.]34` | RCE #2: PHPUnit (`CVE-2017-9841`) | US / `AS207043` DEDIK SERVICES LIMITED | `eol-product`, `pqc` | **In window (1 hit, Dec 1):** `7443/tcp` `SimpleHTTP/0.6 Python/3.14.4` (HTTP 404; seen Nov 29–Dec 14); also `22/tcp` `OpenSSH/10.2p1` Ubuntu (Dec 14). Older stale Oct–Nov web apps on `80/3001/3100` predated the probe by a month or more and are omitted |
+| `119[.]73[.]19[.]211` | RCE #3: Mozi JAWS `/shell` | — | — | `404` (not indexed) |
+| `202[.]70[.]139[.]48` | RCE #4: Mozi GPON `diag_Form` | — | — | `404` (not indexed) |
+| `223[.]123[.]72[.]236` | RCE #5: Mozi D-Link `HNAP1` | — | — | `404` (not indexed) |
+| `45[.]198[.]224[.]70` | `100232`: WordPress `xmlrpc.php` scan | IN / `AS215925` VPSVAULTHOST | `scanner` | **Pre-incident (last seen Nov 18, 0 in window):** `22/tcp` `OpenSSH/9.6p1` Ubuntu |
+| `172[.]234[.]207[.]202` | `100233` FP: `/ignite` & `/psp` probes | US / `AS63949` Linode | `cdn`, `cloud`, `pqc` | **Post-window (last seen Dec 15, 0 in window):** `22/tcp` `OpenSSH/8.9p1` Ubuntu (consistent Sep 27–Dec 15) |
+
+### 2. Macro context and scanner-fleet checks
+
+- **Clean split between IoT peers and VPS/cloud senders.** All three Mozi peers and the TP-Link LuCI sender returned `404` (consistent with consumer/dynamic IoT addresses without permanently indexed services, or short-lived high-port payload listeners). By contrast, all three non-IoT senders (PHPUnit, WordPress XML-RPC, and the two `cmd=` false positives) came from VPS/cloud providers (`AS207043`, `AS215925` tagged `scanner`, and `AS63949` Linode). The PHPUnit verifier (`193[.]111[.]117[.]34`) exposed a Python `SimpleHTTP/0.6` listener on `7443/tcp` three days before probing `web01`—typical of lightweight operator/staging tooling.
+- **GPON macro exposure (`2026-12-16` snapshot):** Against **59,500,235** hosts matching `port:80`, the query `port:80 http.html:"GponForm"` returned **66,795** indexed hosts globally, **66,274 (99.2%)** of them in a single country (`KZ`), followed by `ES` (381, 0.6%). *(Caveat: matching `GponForm` in HTML indicates the login path string, not proof that a host is unpatched for `CVE-2018-10561`/`CVE-2018-10562`. Note also that Shodan's `dev`-tier `/shodan/host/count` returned `0` for restricted `vuln:` filters such as `CVE-2023-1389` and `CVE-2017-9841`.)*
+- **MCP/SSE probes and victim index check:** All 20 `/mcp`, `/mcp/`, `/api/mcp`, and `/sse` probes in this experiment came from 4 IPs declaring the User-Agent `Infrawatch/1.0` (`infrawat[.]ch`; individual IPs omitted); **0/4** were indexed in Shodan (typical of outbound-only scanning nodes). As confirmed during the follow-up check on the [Docker 2375 experiment](https://uig.me/writing/docker-api-2375-eight-days/), the shared ephemeral IP used by `web01` across both experiments (withheld) returned **`404`** in Shodan—meaning all 216 HTTP sources found port 80 without Shodan indexing it.
 
 ## Takeaways
 
