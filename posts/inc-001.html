@@ -2,7 +2,7 @@
 type: incident
 title: 'INC-001: Bait account compromised, cryptominer dropped'
 date: '2026-11-14'
-updated: '2026-11-16'
+updated: '2026-12-16'
 summary: A botnet guessed a bait account on my Debian honeypot and planted a cryptominer. It never got root and no traffic got out.
 techniques: [T1110.001, T1078, T1053.003, T1098.004, T1070.004, T1496]
 wrap: report
@@ -11,7 +11,7 @@ og_image: media/inc-001/og-inc-001.png
 <section class="intro">
     <h1>INC-001: Bait account compromised, cryptominer dropped</h1>
     <p class="lead">Honeypot #2 · Incident date 2026-11-14 (UTC) · Analyst: Estul Lachin</p>
-    <p class="status">Final report · updated 2026-11-16 · 48-hour observation closed 2026-11-16 03:00 UTC</p>
+    <p class="status">Final report · updated 2026-12-16 · 48-hour observation closed 2026-11-16 03:00 UTC</p>
   </section>
 
   <h2 id="summary">Summary</h2>
@@ -229,6 +229,30 @@ og_image: media/inc-001/og-inc-001.png
     <tr><td>SSH key</td><td><code class="h">SHA256:yVjsMRgAP4zSvtCTKqUSJESlE1wGWjQU4FuxMKUYKxY</code> (RSA 2048)</td><td>Backdoor key</td></tr>
     <tr><td>SSH key</td><td><code class="h">SHA256:P7d7T+VjNzuXTCwthIGsHiGgQitbY3FoKL3M8qRJOg4</code> (RSA 2048)</td><td>Backdoor key</td></tr>
   </table></div>
+
+  <h2 id="external-context">External context addendum (Shodan, 2026-12-16)</h2>
+  <p><em>Post-publication addendum (queried 2026-12-16T23:05Z via Shodan).</em> All records below were retrieved passively with <code>GET /shodan/host/{ip}?history=true</code> (no active scans were submitted). Because the incident took place a month earlier (2026-11-14) and Shodan's <code>dev</code>-tier history covers roughly 90 days, captures are checked against the 2026-11-12–2026-11-18 window and older or post-incident banners are labelled explicitly.</p>
+  <p>Of the 11 IP addresses in the IOC table above, <strong>10</strong> returned Shodan host records (<code>200</code>) and <strong>1</strong> was not indexed (<code>404</code>):</p>
+  <div class="table-scroll"><table class="rt">
+    <tr><th>IP (defanged)</th><th>Role in INC-001</th><th>CC / ASN / Provider</th><th>Shodan status &amp; key banners (vs. Nov 12–18 window)</th></tr>
+    <tr><td><code>121[.]167[.]150[.]214</code></td><td>Brute force &amp; credential check</td><td>KR / <code>AS4766</code> Korea Telecom</td><td><strong>In window (1 hit, Nov 18):</strong> <code>5672/tcp</code> <code>RabbitMQ/3.5.7</code>; also <code>4369/tcp</code> EPMD, <code>1883/tcp</code> MQTT, <code>123/udp</code> <code>ntpd/3</code>, <code>8080/tcp</code> HTTP <code>title="Template"</code> (<code>JSESSIONID</code>), tag <code>eol-product</code></td></tr>
+    <tr><td><code>169[.]211[.]173[.]89</code></td><td>Login with harvested password</td><td>KR / <code>AS4766</code> Korea Telecom</td><td><strong>In window (2 hits, Nov 12–13):</strong> <code>22/tcp</code> <code>OpenSSH/4.5</code>, <code>80/tcp</code> <code>lighttpd/1.4.20</code> (HTTP 401, <code>Basic realm="LZNova"</code>)</td></tr>
+    <tr><td><code>51[.]15[.]116[.]168</code></td><td>Deployment &amp; operator session (02:35Z)</td><td>NL / <code>AS12876</code> Scaleway</td><td><strong>In window (4 hits, incl. Nov 14 02:52Z):</strong> <code>80/tcp</code> <strong>"This is a Tor Exit Router"</strong> (consistent Oct 25–Dec 16, 49 captures)</td></tr>
+    <tr><td><code>118[.]36[.]203[.]94</code></td><td>Backdoor key logins (11-14, 11-16)</td><td>KR / <code>AS4766</code> Korea Telecom</td><td><strong>In window (15 hits):</strong> same 5-port stack as <code>121[.]167[.]150[.]214</code> (<code>RabbitMQ/3.5.7</code>, EPMD, MQTT, <code>ntpd/3</code>, <code>8080/tcp</code> <code>Template</code>/<code>JSESSIONID</code>) plus <code>22/tcp</code> <code>OpenSSH/7.2p2</code> Ubuntu</td></tr>
+    <tr><td><code>23[.]156[.]152[.]111</code></td><td>Backdoor key login, machine survey</td><td>&mdash;</td><td><code>404</code> (not indexed)</td></tr>
+    <tr><td><code>178[.]20[.]55[.]182</code></td><td>Backdoor key login, process check (11-15)</td><td>FR / <code>AS29075</code> Association Nos Oignons</td><td><strong>In window (2 hits, Nov 16 &amp; 18):</strong> <strong>"This is a Tor exit relay"</strong> on <code>9030/tcp</code> (and <code>80/9065/9080</code>, rDNS <code>marcuse-2[.]nos-oignons[.]net</code>)</td></tr>
+    <tr><td><code>107[.]167[.]92[.]130</code></td><td>Outbound <code>443/tcp</code> (5,411 tries)</td><td>US / <code>AS53755</code> Input Output Flood LLC</td><td><strong>Pre-incident (Sep 18–23, 0 in window):</strong> <code>80, 3333, 5555, 7777/tcp</code> returning <code>HTTP/1.1 200 OK Content-Type: text/plain Content-Length: 18</code></td></tr>
+    <tr><td><code>107[.]167[.]83[.]34</code></td><td>Outbound <code>443</code> &amp; <code>80/tcp</code> (5,273 tries)</td><td>US / <code>AS53755</code> Input Output Flood LLC</td><td><strong>Pre-incident (Sep 18–23, 0 in window):</strong> <code>80, 3333, 5555, 8080, 9000/tcp</code> with same 18-byte response; <code>9000/tcp</code> TLS cert <code>CN=mining[.]pool</code> (shared SHA256 below)</td></tr>
+    <tr><td><code>141[.]94[.]96[.]71</code></td><td>Outbound <code>80/tcp</code> (blocked)</td><td>FR / <code>AS16276</code> OVH SAS</td><td><strong>Pre-incident (Sep 18–27, 0 in window):</strong> <code>80, 443, 3333, 5555, 7777, 8080/tcp</code> with same 18-byte response; <code>443/tcp</code> TLS cert <code>CN=mining[.]pool</code> (shared SHA256 below)</td></tr>
+    <tr><td><code>141[.]94[.]96[.]144</code></td><td>Outbound <code>80/tcp</code> (blocked)</td><td>FR / <code>AS16276</code> OVH SAS</td><td><strong>Pre-incident (Sep 19–28):</strong> same Stratum port set (<code>80, 3333, 5555, 7777, 8080/tcp</code>) &amp; 18-byte response. <strong>Post-incident (from Nov 20):</strong> shifted to <code>9100/tcp</code> Prometheus Node Exporter &amp; <code>22/tcp</code> Debian 13 (likely reassigned or repurposed)</td></tr>
+    <tr><td><code>141[.]94[.]96[.]195</code></td><td>Outbound <code>80/tcp</code> (blocked)</td><td>FR / <code>AS16276</code> OVH SAS</td><td><strong>Pre-incident (Sep 17–28, 0 in window):</strong> <code>80, 443, 3333, 5555, 7777, 8080/tcp</code> with same 18-byte response; <code>443/tcp</code> TLS cert <code>CN=mining[.]pool</code> (shared SHA256 below)</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>Correction to the original port-80 hypothesis (all five outbound IPs are linked mining-pool endpoints).</strong> The original tables above labelled the port-80 attempts to <code>141[.]94[.]96[.]71/.144/.195</code> and <code>107[.]167[.]x[.]x</code> as "HTTP download attempts." Shodan's September 2026 captures (about 6–7 weeks prior to the incident) show a different picture: all five IPs—across two providers and two continents (<code>AS53755</code> US and <code>AS16276</code> FR)—exposed the same Stratum-style port cluster (<code>80</code>, <code>3333</code>, <code>5555</code>, <code>7777</code>, <code>8080</code>) returning the identical 18-byte <code>text/plain</code> HTTP header, and three of them (<code>107[.]167[.]83[.]34:9000</code>, <code>141[.]94[.]96[.]71:443</code>, and <code>141[.]94[.]96[.]195:443</code>) served the <strong>exact same 100-year self-signed TLS certificate</strong> (<code>CN=mining[.]pool</code>, issued <code>2026-05-16T16:52:54Z</code>, SHA256 <code class="h">00d32c142b1beaab41e0001dec2405519b173035a1c7e69e57e29f11243427de</code>, JARM <code class="h">29d29d00029d29d22c29d29d29d29d4d38a7b5ffb0e5536d09513d9de81205</code>). They are far more consistent with multi-port mining-pool/proxy infrastructure (using port 80 for egress-firewall evasion) than file-hosting download servers.</li>
+    <li><strong>Two inbound sessions came from confirmed Tor exit nodes.</strong> The main deployment session (<code>51[.]15[.]116[.]168</code> at <code>02:35Z</code>) was captured serving a Tor exit notice just 17 minutes later (<code>02:52Z</code>), and the 11-15 process-check login (<code>178[.]20[.]55[.]182</code>) came from a public Association Nos Oignons Tor exit relay.</li>
+    <li><strong>Three inbound hosts sit on Korea Telecom (<code>AS4766</code>), two with an identical stack.</strong> Both the initial brute-forcer (<code>121[.]167[.]150[.]214</code>) and the repeat backdoor-key visitor (<code>118[.]36[.]203[.]94</code>) expose the exact same five-port fingerprint (<code>RabbitMQ/3.5.7</code>, EPMD, MQTT, <code>ntpd/3</code>, and a Java-backed <code>8080/tcp</code> <code>Template</code> page)—consistent with two compromised instances of the same legacy appliance or deployment. The third KT host (<code>169[.]211[.]173[.]89</code>) runs legacy embedded-era <code>OpenSSH/4.5</code> and <code>lighttpd/1.4.20</code>.</li>
+    <li><strong>Victim index visibility.</strong> A passive <code>history=true</code> lookup on the victim's ephemeral GCP IP (withheld) returned <strong>0 captures</strong> during <code>2026-11-13</code>–<code>2026-11-27</code>; its sole Shodan record appeared on <code>2026-11-30</code> (<code>443/tcp</code>), three days after <code>web01</code> was stopped—reflecting quick GCP ephemeral IP reassignment to a new tenant.</li>
+  </ul>
 
   <h2 id="response">Response and evidence handling</h2>
   <p>Decision: observe, do not clean up. A honeypot's value is seeing what the attacker does next, and every safety boundary held: no root, two layers of egress blocking, logs off the host.</p>
