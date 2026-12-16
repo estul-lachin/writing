@@ -2,7 +2,7 @@
 type: incident
 title: 'INC-002: A second botnet evicted the first and took over Honeypot #2'
 date: '2026-11-16'
-updated: '2026-12-15'
+updated: '2026-12-16'
 summary: A second botnet guessed the new bait password on my honeypot, evicted the first intruder and tried to spread inside the network. It never got root and no traffic got out.
 techniques: [T1110.001, T1078, T1082, T1057, T1046, T1021.004, T1059.004, T1548.003, T1053.003, T1543.002, T1547.013, T1546.004, T1098.004, T1036.005, T1070.006, T1070.004, T1027.002, T1496]
 og_image: media/inc-002/og-inc-002.png
@@ -158,6 +158,29 @@ wrap: report
   <a href="media/inc-002/inc002-G-virustotal.png"><img src="media/inc-002/inc002-G-virustotal.png" width="1900" height="1832" loading="lazy" alt="VirusTotal results: INC-002 miner 28 of 64, INC-001 miner 32 of 64, INC-002 trojan 4 of 52, INC-002 scanner 1 of 51."></a>
   <figcaption>Figure 7. Antivirus knows the miners, but barely sees the tools that did the real work.</figcaption>
 </figure>
+
+<h2 id="external-context">External context addendum (Shodan, 2026-12-16)</h2>
+<p><em>Post-publication addendum (queried 2026-12-16T23:05Z via Shodan).</em> All records below were pulled passively via <code>GET /shodan/host/{ip}?history=true</code> (no active scans were submitted) and checked against the 2026-11-14–2026-11-27 window. Stale pre-incident or post-incident captures are marked explicitly. Of the 10 new IP addresses introduced in INC-002 (2 inbound, 8 outbound; excluding the 3 carried over from INC-001), <strong>9</strong> returned Shodan records (<code>200</code>) and <strong>1</strong> was not indexed (<code>404</code>):</p>
+<div class="table-scroll"><table class="rt">
+  <tr><th>IP (defanged)</th><th>Role in INC-002</th><th>CC / ASN / Provider</th><th>Shodan status &amp; key banners (vs. Nov 14–27 window)</th></tr>
+  <tr><td><code>109[.]160[.]32[.]162</code></td><td>Inbound: brute force &amp; logins (11-16)</td><td>GB / <code>AS198364</code> Global Communication Net Plc</td><td><strong>In window (1 hit, Nov 19):</strong> <code>22/tcp</code> <code>OpenSSH/10.2p1</code> Ubuntu only (consistent Sep 29–Nov 19)</td></tr>
+  <tr><td><code>95[.]216[.]80[.]157</code></td><td>Inbound: parallel brute force (failed)</td><td>FI / <code>AS24940</code> Hetzner Online GmbH</td><td><strong>Pre-incident (last seen Oct 30, 0 in window):</strong> <code>22/tcp</code> <code>OpenSSH/10.2p1</code> Ubuntu; earlier Sep captures exposed <code>445/tcp</code> SMB (auth disabled), <code>27017/tcp</code> MongoDB, and <code>80/tcp</code> <code>phpinfo()</code> (stale)</td></tr>
+  <tr><td><code>139[.]99[.]123[.]196</code></td><td>Outbound: <code>443/3333/80</code></td><td>&mdash;</td><td><code>404</code> (not indexed)</td></tr>
+  <tr><td><code>85[.]11[.]167[.]190</code></td><td>Outbound: <code>443/tcp</code> (2,027 tries)</td><td>BG / <code>AS197170</code> TechTies Inc.</td><td><strong>In window (2 hits):</strong> <code>22/tcp</code> <code>OpenSSH/8.9p1</code> Ubuntu only; <code>443/tcp</code> not indexed</td></tr>
+  <tr><td><code>209[.]99[.]187[.]94</code></td><td>Outbound: <code>443/tcp</code> (2,024 tries)</td><td>US / <code>AS402253</code> SKN Subnet &amp; Telecom Ltd</td><td><strong>In window (1 hit):</strong> <code>22/tcp</code> <code>OpenSSH/8.2p1</code> Ubuntu only; <code>443/tcp</code> not indexed</td></tr>
+  <tr><td><code>51[.]161[.]204[.]231</code></td><td>Outbound: <code>8080/tcp</code> (2,027 tries)</td><td>AU / <code>AS16276</code> OVH Australia PTY LTD</td><td><strong>In window (4 hits):</strong> <code>22/tcp</code> <code>OpenSSH/7.6p1</code> Ubuntu only; <code>8080/tcp</code> not indexed</td></tr>
+  <tr><td><code>147[.]189[.]131[.]67</code></td><td>Outbound: <code>8080/tcp</code> (2,018 tries)</td><td>NL / <code>AS40676</code> SMARTHOST, LLC</td><td><strong>In window (1 hit):</strong> <code>22/tcp</code> <code>OpenSSH/8.2p1</code> Ubuntu only; <code>8080/tcp</code> not indexed</td></tr>
+  <tr><td><code>147[.]189[.]131[.]206</code></td><td>Outbound: <code>8080/tcp</code> (2,016 tries)</td><td>NL / <code>AS40676</code> SMARTHOST, LLC</td><td><strong>In window (1 hit, Nov 18):</strong> <code>22/tcp</code> <code>OpenSSH/9.6p1</code> Ubuntu; earlier Oct captures saw <code>3001/tcp</code> (HTTP 400); <code>8080/tcp</code> not indexed</td></tr>
+  <tr><td><code>166[.]1[.]249[.]218</code></td><td>Outbound: <code>8080/tcp</code> (1,069 tries)</td><td>JO / <code>AS149440</code> Evoxt.com</td><td><strong>In window (2 hits):</strong> <code>22/tcp</code> <code>OpenSSH/8.9p1</code> Ubuntu only; <code>8080/tcp</code> not indexed</td></tr>
+  <tr><td><code>91[.]92[.]47[.]220</code></td><td>Outbound: <code>222/tcp</code> (1,527 tries)</td><td>GB / <code>AS197170</code> TechTies Inc.</td><td><strong>Post-incident only (Dec 11–15, 0 in window; hit 1,000-record API cap):</strong> <strong>840 open ports</strong>—837 returning <code>OpenSSH/9.2p1</code> Debian (826 sharing one host-key fingerprint), 1 returning <code>OpenSSH/9.6p1</code> Ubuntu (second fingerprint), and 2 with unparsed banners</td></tr>
+</table></div>
+<ul>
+  <li><strong>All-VPS footprint, contrasting with INC-001.</strong> Unlike INC-001's mix of Korea Telecom hosts and Tor exit nodes, every indexed INC-002 IP sits on commercial VPS or hosting providers (zero consumer ISPs, zero Tor exit banners).</li>
+  <li><strong>Two shared-provider pairs among the outbound targets.</strong> <code>85[.]11[.]167[.]190</code> (<code>443/tcp</code>) and <code>91[.]92[.]47[.]220</code> (<code>222/tcp</code>) share <code>AS197170</code> (TechTies Inc.), while <code>147[.]189[.]131[.]67</code> and <code>147[.]189[.]131[.]206</code> (both <code>8080/tcp</code>) sit in the same <code>/24</code> under <code>AS40676</code> (SMARTHOST, LLC).</li>
+  <li><strong>Outbound callback ports stayed invisible to Shodan.</strong> For the five single-port VPS nodes above (and <code>.206</code>), Shodan observed only standard <code>22/tcp</code> Ubuntu OpenSSH during the window—never <code>443</code> or <code>8080</code>—which is typical of short-lived listeners, non-HTTP/custom protocols, or IP-filtered C2/proxy endpoints.</li>
+  <li><strong>Anomalous 840-port SSH listener on <code>91[.]92[.]47[.]220</code> (with caveat).</strong> In mid-December Shodan indexed 840 open ports on this IP—837 returning <code>OpenSSH/9.2p1</code> Debian (826 with the same host-key fingerprint) plus one <code>OpenSSH/9.6p1</code> Ubuntu port and two unparsed banners—consistent with a catch-all SSH redirector, multi-port forwarding host, or tarpit. Because the 1,000-record history cap cut off before December 11, Shodan cannot confirm whether that configuration was already active on November 16.</li>
+  <li><strong>Carry-over INC-001 IPs &amp; victim IP check.</strong> The two residual pool targets (<code>107[.]167[.]92[.]130</code> and <code>107[.]167[.]83[.]34</code>) resolve to <code>AS53755</code> (Input Output Flood LLC, Stratum-style port sets) and <code>118[.]36[.]203[.]94</code> resolves to <code>AS4766</code> (Korea Telecom)—full details are in the <a href="../inc-001/#external-context">INC-001 addendum</a>. As noted there, the victim's own ephemeral IP (withheld) had <strong>0 Shodan captures</strong> while <code>web01</code> was live (its first record appeared <code>2026-11-30</code> on <code>443/tcp</code>, three days after shutdown).</li>
+</ul>
 
 <h2 id="response">Response and evidence handling</h2>
 <p>As in INC-001, the plan was to observe, not clean. One predefined isolation trigger was hit along the way. We weighed it and chose not to isolate, and record that decision openly here.</p>
